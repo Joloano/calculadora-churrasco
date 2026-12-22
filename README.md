@@ -2,7 +2,7 @@
 
 Aplicação mobile-first para planejar um churrasco: informe adultos, crianças, duração e carnes desejadas e receba a estimativa de carnes, acompanhamentos, bebidas, carvão e gelo, com uma lista de compras pronta para copiar no WhatsApp.
 
-**Status:** ambiente configurado; as funcionalidades ainda não foram implementadas.
+**Status:** funcional. O estado fica salvo no navegador (`localStorage`).
 
 **Stack:** Angular (Standalone Components e Signals), TypeScript e Tailwind CSS. Sem backend.
 
