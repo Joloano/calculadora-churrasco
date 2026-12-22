@@ -1,9 +1,29 @@
+# Saída de build
+/dist
+/tmp
+/out-tsc
+
+# Node
 node_modules/
-dist/
+*.log
+
+# Angular e testes
 .angular/
-coverage/
+/coverage
+
+# Variáveis de ambiente e configurações locais
 .env
 .env.*
-*.log
-.DS_Store
 .claude/settings.local.json
+
+# Editores
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Sistema
+.DS_Store
+Thumbs.db
