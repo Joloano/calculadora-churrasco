@@ -1,4 +1,13 @@
-import { BbqInput, BbqItem, BbqResult, MeatId, PackageSpec, Unit } from './types';
+import {
+  BbqInput,
+  BbqItem,
+  BbqResult,
+  CostSplitInput,
+  CostSplitResult,
+  MeatId,
+  PackageSpec,
+  Unit,
+} from './types';
 
 interface Product {
   readonly id: string;
@@ -86,7 +95,7 @@ const WATER: Product = {
   pack: { singular: 'garrafa', plural: 'garrafas', size: 1500 },
 };
 const BEER_PORTION: Portion = { adult: 1750, child: 0 };
-const SODA_PORTION: Portion = { adult: 500, child: 750 };
+const SODA_PORTION: Portion = { adult: 500, child: 0 };
 const SODA_PORTION_WITHOUT_ALCOHOL: Portion = { adult: 1000, child: 750 };
 const WATER_PORTION: Portion = { adult: 500, child: 500 };
 
@@ -112,6 +121,7 @@ export function calculateBbq(input: BbqInput): BbqResult {
     adults: Math.floor(nonNegative(input.adults)),
     children: Math.floor(nonNegative(input.children)),
   };
+  const drinkers = Math.min(guests.adults, Math.floor(nonNegative(input.adultsDrinkingAlcohol)));
   const hours = nonNegative(input.durationHours);
 
   if (guests.adults + guests.children === 0 || hours === 0) {
@@ -122,16 +132,38 @@ export function calculateBbq(input: BbqInput): BbqResult {
   const drinkFactor = durationFactor(hours, 0.15);
 
   const carnes = calculateMeats(guests, foodFactor, input.meats);
-  const acompanhamentos = toItems(
-    SIDES.map((side) => toItem(side, totalFor(guests, side.portion) * foodFactor)),
-  );
-  const bebidas = calculateDrinks(guests, drinkFactor, input.includeAlcohol);
+  const acompanhamentos = input.includeSides
+    ? toItems(SIDES.map((side) => toItem(side, totalFor(guests, side.portion) * foodFactor)))
+    : [];
+  const bebidas = calculateDrinks(guests, drinkers, drinkFactor);
   const suprimentos = toItems([
     toItem(CHARCOAL, Math.max(MIN_CHARCOAL, sumQuantity(carnes) * CHARCOAL_PER_MEAT_GRAM)),
     toItem(ICE, sumQuantity(bebidas) * ICE_GRAMS_PER_DRINK_ML),
   ]);
 
   return { carnes, acompanhamentos, bebidas, suprimentos };
+}
+
+/**
+ * Divide o gasto entre os adultos; crianças não pagam. Cada parte é arredondada para
+ * cima no centavo, para que a soma nunca fique abaixo do total.
+ */
+export function splitCost(input: CostSplitInput): CostSplitResult {
+  const { totalCents, alcoholCents, adults, adultsDrinkingAlcohol } = input;
+
+  if (adults <= 0) {
+    return { status: 'no-adults' };
+  }
+  if (alcoholCents > totalCents) {
+    return { status: 'alcohol-exceeds-total' };
+  }
+  if (alcoholCents > 0 && adultsDrinkingAlcohol <= 0) {
+    return { status: 'no-drinkers' };
+  }
+
+  const nonDrinkerCents = Math.ceil((totalCents - alcoholCents) / adults);
+  const alcoholShare = alcoholCents > 0 ? Math.ceil(alcoholCents / adultsDrinkingAlcohol) : 0;
+  return { status: 'ok', nonDrinkerCents, drinkerCents: nonDrinkerCents + alcoholShare };
 }
 
 /** Divide o peso total de carne igualmente entre os tipos selecionados. */
@@ -144,12 +176,15 @@ function calculateMeats(guests: Guests, factor: number, meats: readonly MeatId[]
   );
 }
 
-function calculateDrinks(guests: Guests, factor: number, includeAlcohol: boolean): BbqItem[] {
-  const sodaPortion = includeAlcohol ? SODA_PORTION : SODA_PORTION_WITHOUT_ALCOHOL;
+function calculateDrinks(guests: Guests, drinkers: number, factor: number): BbqItem[] {
+  const drinking: Guests = { adults: drinkers, children: 0 };
+  const notDrinking: Guests = { adults: guests.adults - drinkers, children: guests.children };
+  const soda =
+    totalFor(drinking, SODA_PORTION) + totalFor(notDrinking, SODA_PORTION_WITHOUT_ALCOHOL);
 
   return toItems([
-    toItem(BEER, includeAlcohol ? totalFor(guests, BEER_PORTION) * factor : 0),
-    toItem(SODA, totalFor(guests, sodaPortion) * factor),
+    toItem(BEER, totalFor(drinking, BEER_PORTION) * factor),
+    toItem(SODA, soda * factor),
     toItem(WATER, totalFor(guests, WATER_PORTION) * factor),
   ]);
 }

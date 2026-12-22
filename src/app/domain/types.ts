@@ -6,10 +6,12 @@ export type Unit = 'g' | 'ml' | 'un';
 
 export interface BbqInput {
   readonly adults: number;
+  /** Quantos dos adultos bebem álcool; nunca maior que `adults`. */
+  readonly adultsDrinkingAlcohol: number;
   readonly children: number;
   readonly durationHours: number;
   readonly meats: readonly MeatId[];
-  readonly includeAlcohol: boolean;
+  readonly includeSides: boolean;
 }
 
 /** Embalagem comercial; `size` usa a mesma unidade do item. */
@@ -40,3 +42,20 @@ export interface BbqResult {
   readonly bebidas: readonly BbqItem[];
   readonly suprimentos: readonly BbqItem[];
 }
+
+/** Valores em centavos, para evitar erros de ponto flutuante. */
+export interface CostSplitInput {
+  readonly totalCents: number;
+  /** Parte do total gasta com bebidas alcoólicas, paga só por quem bebe. */
+  readonly alcoholCents: number;
+  readonly adults: number;
+  readonly adultsDrinkingAlcohol: number;
+}
+
+export type CostSplitResult =
+  | {
+      readonly status: 'ok';
+      readonly drinkerCents: number;
+      readonly nonDrinkerCents: number;
+    }
+  | { readonly status: 'no-adults' | 'no-drinkers' | 'alcohol-exceeds-total' };
